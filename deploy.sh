@@ -32,6 +32,15 @@ if [ -n "$CRM_DIR" ]; then
   git reset --hard origin/main
   git pull origin main
   npm install
+  
+  # Garante .env com as chaves públicas do Supabase para o Vite compilar
+  cat << 'ENVEOF' > "$CRM_DIR/.env"
+VITE_SUPABASE_PROJECT_ID="qarfhdbtaonjuuczwmwf"
+VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_Iu0PXCzF2PQPBKw4YcPF9g_upQAZDWp"
+VITE_SUPABASE_URL="https://qarfhdbtaonjuuczwmwf.supabase.co"
+VITE_API_BASE_URL="https://infinityondemand.com.br"
+ENVEOF
+
   npm run build
   
   # Sincroniza o dist do CRM para cobrir tanto /var/www/crm quanto /var/www/crm-infinity/dist (qualquer que seja o root do Caddy)
