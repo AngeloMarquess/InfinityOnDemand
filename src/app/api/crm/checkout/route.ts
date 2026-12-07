@@ -283,6 +283,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: errMsg, details: pagarmeData }, { status: 400, headers: corsHeaders });
       }
 
+      // Na API v5 da Pagar.me, se o cartão for recusado na criação da assinatura,
+      // a API pode retornar HTTP 200 com status === 'failed' (ou != 'active').
+      const subStatus = String(pagarmeData?.status || '').toLowerCase();
+      if (subStatus !== 'active' && subStatus !== 'paid') {
+        console.error('Assinatura Pagar.me não aprovada:', { id: pagarmeData?.id, status: pagarmeData?.status });
+        return NextResponse.json({
+          error: `Pagamento recusado ou não aprovado (status: ${pagarmeData?.status || 'failed'}). Verifique o cartão ou tente via PIX.`,
+          details: pagarmeData
+        }, { status: 400, headers: corsHeaders });
+      }
+
       // Sucesso na criação da assinatura mensal!
       await supabase
         .from('crm_profiles')
