@@ -278,20 +278,36 @@ export async function GET(request: Request) {
     const overdueAmount = overdueClients.reduce((sum, c) => sum + (c.plan_price || 0), 0);
     const avgTicket = activeCount > 0 ? mrr / activeCount : 0;
 
-    // Monthly revenue simulation for last 6 months
-    const monthNames = ['Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    // Monthly revenue based on real payments from crm_subscription_history (last 6 months)
     const currentMonthIdx = now.getMonth();
     const monthlyHistory = [];
+    const paidEvents = (subHistory || []).filter(
+      (h: any) => h.event_type === 'activated' || h.event_type === 'activated_annual' || h.event_type === 'renewed' || h.event_type === 'payment_received'
+    );
+
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), currentMonthIdx - i, 1);
+      const targetYear = d.getFullYear();
+      const targetMonth = d.getMonth();
       const mName = d.toLocaleDateString('pt-BR', { month: 'short' });
-      // Factor based on active subscribers
-      const factor = i === 0 ? 1 : Math.max(0.4, 1 - (i * 0.12));
-      const val = Math.round(mrr * factor);
+
+      const monthPayments = paidEvents.filter((h: any) => {
+        const dt = new Date(h.created_at);
+        return dt.getFullYear() === targetYear && dt.getMonth() === targetMonth;
+      });
+
+      const monthRevenue = monthPayments.reduce((sum: number, h: any) => {
+        const rawAmount = Number(h.amount) || 0;
+        const valInReais = rawAmount > 500 ? rawAmount / 100 : rawAmount;
+        return sum + valInReais;
+      }, 0);
+
+      const uniqueUsers = new Set(monthPayments.map((h: any) => h.user_id)).size;
+
       monthlyHistory.push({
         month: mName.charAt(0).toUpperCase() + mName.slice(1),
-        revenue: val > 0 ? val : (i === 0 ? mrr : 1500),
-        active: Math.max(1, Math.round(activeCount * factor)),
+        revenue: Number(monthRevenue.toFixed(2)),
+        active: i === 0 ? activeCount : uniqueUsers,
       });
     }
 
