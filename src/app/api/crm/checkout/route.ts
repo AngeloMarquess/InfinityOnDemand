@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { sendSubscriptionActivatedEmails } from '@/lib/emails/subscription-emails';
 
 const PAGARME_SECRET_KEY = process.env.PAGARME_SECRET_KEY || 'sk_3c941fe239c24a04b70eeed3b9bfdc20';
 const PAGARME_AUTH = 'Basic ' + Buffer.from(`${PAGARME_SECRET_KEY}:`).toString('base64');
@@ -240,6 +241,19 @@ export async function POST(request: Request) {
           amount: finalPriceCents,
         });
 
+        // Enviar e-mail de boas-vindas ao cliente + notificação para angelo.marques@infinityondemand.com.br
+        await sendSubscriptionActivatedEmails({
+          clientName: customer_name || user_email?.split('@')[0] || 'Cliente Infinity CRM',
+          clientEmail: user_email || '',
+          clientPhone: customer_phone,
+          planName: targetPlan.name,
+          billingCycle: 'annual',
+          amountFormatted: finalAmountFormatted,
+          expiresAtIso,
+          paymentMethod: 'Cartão de Crédito (Anual)',
+          transactionId: pagarmeData.id,
+        }).catch((err) => console.error('Erro ao disparar e-mails anual:', err));
+
         return NextResponse.json({
           success: true,
           status: 'active',
@@ -321,6 +335,19 @@ export async function POST(request: Request) {
         event_type: 'activated',
         amount: targetPlan.priceCents,
       });
+
+      // Enviar e-mail de boas-vindas ao cliente + notificação para angelo.marques@infinityondemand.com.br
+      await sendSubscriptionActivatedEmails({
+        clientName: customer_name || user_email?.split('@')[0] || 'Cliente Infinity CRM',
+        clientEmail: user_email || '',
+        clientPhone: customer_phone,
+        planName: targetPlan.name,
+        billingCycle: 'monthly',
+        amountFormatted: finalAmountFormatted,
+        expiresAtIso,
+        paymentMethod: 'Cartão de Crédito (Recorrente Mensal)',
+        transactionId: pagarmeData.id,
+      }).catch((err) => console.error('Erro ao disparar e-mails mensal:', err));
 
       return NextResponse.json({
         success: true,

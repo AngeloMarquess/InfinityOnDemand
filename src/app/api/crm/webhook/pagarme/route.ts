@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { sendSubscriptionActivatedEmails } from '@/lib/emails/subscription-emails';
 
 function getServiceSupabase() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -39,6 +40,18 @@ export async function POST(request: Request) {
         const durationDays = isAnnual ? 365 : 30;
         const nextExpirationIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
+        // Buscar dados atuais do perfil antes de atualizar (evita e-mail duplicado se o checkout acabou de notificar)
+        const { data: existingProfile } = await supabase
+          .from('crm_profiles')
+          .select('full_name, email, updated_at, subscription_status')
+          .eq('id', userId)
+          .single();
+
+        const recentlyActivatedByCheckout =
+          existingProfile?.subscription_status === 'active' &&
+          existingProfile?.updated_at &&
+          Date.now() - new Date(existingProfile.updated_at).getTime() < 60 * 1000;
+
         // Ativa ou renova pelo período correto
         await supabase
           .from('crm_profiles')
@@ -56,6 +69,33 @@ export async function POST(request: Request) {
           event_type: isAnnual ? 'annual_payment_received' : (eventType === 'invoice.paid' ? 'renewed' : 'payment_received'),
           amount: amount,
         });
+
+        if (!recentlyActivatedByCheckout) {
+          const planNameMap: Record<string, string> = {
+            starter: 'Básico',
+            basico: 'Básico',
+            pro: 'Intermediário',
+            intermediario: 'Intermediário',
+            advanced: 'Avançado',
+            avancado: 'Avançado',
+            enterprise: 'Avançado',
+          };
+          const amountFormatted = (Number(amount) / 100).toFixed(2);
+          const clientEmail = existingProfile?.email || data?.customer?.email || '';
+          const clientName = existingProfile?.full_name || data?.customer?.name || clientEmail.split('@')[0] || 'Cliente Infinity CRM';
+          const methodLabel = data?.payment_method === 'pix' ? 'PIX Instantâneo' : data?.payment_method === 'boleto' ? 'Boleto Bancário' : 'Cartão de Crédito';
+
+          await sendSubscriptionActivatedEmails({
+            clientName,
+            clientEmail,
+            planName: planNameMap[String(planId).toLowerCase()] || planId,
+            billingCycle: isAnnual ? 'annual' : 'monthly',
+            amountFormatted,
+            expiresAtIso: nextExpirationIso,
+            paymentMethod: methodLabel,
+            transactionId: data?.id,
+          }).catch((err) => console.error('[Pagar.me Webhook] Erro ao enviar e-mails:', err));
+        }
 
         console.log(`[Pagar.me Webhook] Assinatura (${isAnnual ? 'ANUAL - 365d' : 'MENSAL - 30d'}) ativada/renovada para user_id: ${userId}`);
       }
