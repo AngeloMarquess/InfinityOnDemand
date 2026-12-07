@@ -124,11 +124,20 @@ export async function POST(request: Request) {
     const areaCode = phoneClean.length >= 10 ? phoneClean.slice(0, 2) : '81';
     const phoneNumber = phoneClean.length >= 10 ? phoneClean.slice(2) : phoneClean;
 
+    const defaultBillingAddress = {
+      line_1: body.billing_address?.line_1 || 'Av. Boa Viagem, 1000',
+      zip_code: (body.billing_address?.zip_code || '51011000').replace(/\D/g, ''),
+      city: body.billing_address?.city || 'Recife',
+      state: body.billing_address?.state || 'PE',
+      country: 'BR',
+    };
+
     const customerPayload = {
       name: customer_name || user_email?.split('@')[0] || 'Cliente Infinity CRM',
       email: user_email,
       document: docClean,
       type: docClean.length > 11 ? 'company' : 'individual',
+      address: defaultBillingAddress,
       phones: {
         mobile_phone: {
           country_code: '55',
@@ -175,6 +184,7 @@ export async function POST(request: Request) {
                   exp_month: expMonth,
                   exp_year: expYear,
                   cvv: card.cvv.trim(),
+                  billing_address: defaultBillingAddress,
                 },
               },
             },
@@ -257,6 +267,7 @@ export async function POST(request: Request) {
           exp_month: expMonth,
           exp_year: expYear,
           cvv: card.cvv.trim(),
+          billing_address: defaultBillingAddress,
         },
         metadata: {
           user_id,
