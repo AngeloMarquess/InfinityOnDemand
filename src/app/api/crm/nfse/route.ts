@@ -27,7 +27,7 @@ export const INFINITY_SERVICE_PRESETS: Record<
     codigo_nbs: '115022000',
     ibs_cbs_situacao_tributaria: '000',
     ibs_cbs_classificacao_tributaria: '000001',
-    codigo_indicador_operacao: '01',
+    codigo_indicador_operacao: '100301',
     discriminacao_padrao: 'Prestação de serviços de análise e desenvolvimento de software sob medida.',
   },
   site: {
@@ -36,7 +36,7 @@ export const INFINITY_SERVICE_PRESETS: Record<
     codigo_nbs: '115023000',
     ibs_cbs_situacao_tributaria: '000',
     ibs_cbs_classificacao_tributaria: '000001',
-    codigo_indicador_operacao: '01',
+    codigo_indicador_operacao: '100301',
     discriminacao_padrao: 'Prestação de serviços de planejamento, criação e manutenção de página eletrônica (site).',
   },
   ecommerce: {
@@ -45,7 +45,7 @@ export const INFINITY_SERVICE_PRESETS: Record<
     codigo_nbs: '115023000',
     ibs_cbs_situacao_tributaria: '000',
     ibs_cbs_classificacao_tributaria: '000001',
-    codigo_indicador_operacao: '01',
+    codigo_indicador_operacao: '100301',
     discriminacao_padrao: 'Prestação de serviços de desenvolvimento, estruturação e implantação de loja virtual (e-commerce).',
   },
   trafego_pago: {
@@ -54,7 +54,7 @@ export const INFINITY_SERVICE_PRESETS: Record<
     codigo_nbs: '114061100',
     ibs_cbs_situacao_tributaria: '000',
     ibs_cbs_classificacao_tributaria: '000001',
-    codigo_indicador_operacao: '01',
+    codigo_indicador_operacao: '100301',
     discriminacao_padrao: 'Prestação de serviços de gestão de campanhas publicitárias e tráfego pago digital.',
   },
 };
@@ -132,7 +132,7 @@ function buildNationalPayload2027(rawPayload: Record<string, any>, serviceType?:
       servicoIn.codigo_tributacao_nacional_iss || preset?.codigo_tributacao_nacional_iss,
     ...(nbsDigits ? { codigo_nbs: nbsDigits } : {}),
     codigo_indicador_operacao:
-      servicoIn.codigo_indicador_operacao || preset?.codigo_indicador_operacao || '01',
+      servicoIn.codigo_indicador_operacao || preset?.codigo_indicador_operacao || '100301',
     ibs_cbs_situacao_tributaria:
       servicoIn.ibs_cbs_situacao_tributaria || preset?.ibs_cbs_situacao_tributaria || '000',
     ibs_cbs_classificacao_tributaria:

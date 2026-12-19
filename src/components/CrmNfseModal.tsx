@@ -21,7 +21,7 @@ const SERVICE_PRESETS: Record<InfinityServiceType, ServicePresetInfo> = {
     nbs: '115022000',
     cst: '000',
     cClassTrib: '000001',
-    cIndOp: '01',
+    cIndOp: '100301',
     discriminacao: 'Prestação de serviços de análise e desenvolvimento de software sob medida.',
   },
   site: {
@@ -30,7 +30,7 @@ const SERVICE_PRESETS: Record<InfinityServiceType, ServicePresetInfo> = {
     nbs: '115023000',
     cst: '000',
     cClassTrib: '000001',
-    cIndOp: '01',
+    cIndOp: '100301',
     discriminacao: 'Prestação de serviços de planejamento, criação e manutenção de página eletrônica (site).',
   },
   ecommerce: {
@@ -39,7 +39,7 @@ const SERVICE_PRESETS: Record<InfinityServiceType, ServicePresetInfo> = {
     nbs: '115023000',
     cst: '000',
     cClassTrib: '000001',
-    cIndOp: '01',
+    cIndOp: '100301',
     discriminacao: 'Prestação de serviços de desenvolvimento, estruturação e implantação de loja virtual (e-commerce).',
   },
   trafego_pago: {
@@ -48,7 +48,7 @@ const SERVICE_PRESETS: Record<InfinityServiceType, ServicePresetInfo> = {
     nbs: '114061100',
     cst: '000',
     cClassTrib: '000001',
-    cIndOp: '01',
+    cIndOp: '100301',
     discriminacao: 'Prestação de serviços de gestão de campanhas publicitárias e tráfego pago digital.',
   },
 };
@@ -222,7 +222,7 @@ export default function CrmNfseModal({ mode, client, adminKey, onClose }: CrmNfs
         },
         codigo_tributacao_nacional_iss: lc116.trim(),
         codigo_nbs: nbs.replace(/\D/g, ''),
-        codigo_indicador_operacao: cIndOp.trim() || '01',
+        codigo_indicador_operacao: cIndOp.trim() || '100301',
         ibs_cbs_situacao_tributaria: cst.trim() || '000',
         ibs_cbs_classificacao_tributaria: cClassTrib.trim() || '000001',
         discriminacao: discriminacao.trim(),
