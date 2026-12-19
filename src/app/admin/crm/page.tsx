@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import CrmNfseModal from '@/components/CrmNfseModal';
 
 interface ClientTenant {
   id: string;
@@ -54,6 +55,10 @@ export default function AdminCRMPage() {
   // Filtros
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'past_due' | 'blocked' | 'free'>('all');
+
+  // NFS-e Modal
+  const [nfseModalMode, setNfseModalMode] = useState<'emit' | 'config' | null>(null);
+  const [nfseClient, setNfseClient] = useState<ClientTenant | null>(null);
 
   const fetchData = async (keyToUse = adminKey) => {
     setLoading(true);
@@ -240,6 +245,19 @@ export default function AdminCRMPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => {
+                setNfseClient(null);
+                setNfseModalMode('config');
+              }}
+              style={{
+                padding: '10px 16px', borderRadius: '12px', background: 'var(--bg-secondary)',
+                border: '1px solid rgba(124,58,237,0.35)', color: '#a855f7', fontSize: '13px',
+                fontWeight: 700, cursor: 'pointer'
+              }}
+            >
+              ⚙️ Config Fiscal
+            </button>
             <button
               onClick={() => fetchData()}
               disabled={loading}
@@ -478,6 +496,21 @@ export default function AdminCRMPage() {
                             💰 Pagar
                           </button>
 
+                          {/* Emitir NFS-e */}
+                          <button
+                            onClick={() => {
+                              setNfseClient(client);
+                              setNfseModalMode('emit');
+                            }}
+                            style={{
+                              padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 700,
+                              background: 'rgba(124,58,237,0.15)', color: '#a855f7',
+                              border: '1px solid rgba(124,58,237,0.35)', cursor: 'pointer'
+                            }}
+                          >
+                            🧾 NFS-e
+                          </button>
+
                           {/* Bloquear / Desbloquear */}
                           {!isBlocked ? (
                             <button
@@ -543,6 +576,15 @@ export default function AdminCRMPage() {
           </div>
         </div>
       </div>
+      <CrmNfseModal
+        mode={nfseModalMode}
+        client={nfseClient}
+        adminKey={adminKey}
+        onClose={() => {
+          setNfseModalMode(null);
+          setNfseClient(null);
+        }}
+      />
       <Footer />
     </main>
   );
