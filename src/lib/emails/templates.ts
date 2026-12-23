@@ -487,3 +487,248 @@ export function getPasswordResetEmailHtml(name: string, email: string, newPasswo
 </body>
 </html>`;
 }
+
+export type BillingCycle =
+  | '5_days_before'
+  | 'due_today'
+  | '2_days_after'
+  | '7_days_after';
+
+export interface BillingEmailParams {
+  userName: string;
+  planName: string;
+  amount: number;
+  dueDate?: string | null;
+  checkoutUrl: string;
+  cycle?: BillingCycle;
+  customMessage?: string;
+}
+
+export function resolveBillingCycleFromDueDate(dueDate?: string | null): BillingCycle {
+  if (!dueDate) return 'due_today';
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const d = new Date(dueDate);
+  if (isNaN(d.getTime())) return 'due_today';
+  const dueUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const diffDays = Math.round((dueUtc - todayUtc) / 86400000);
+
+  if (diffDays >= 3) return '5_days_before';
+  if (diffDays >= 0) return 'due_today';
+  if (diffDays >= -4) return '2_days_after';
+  return '7_days_after';
+}
+
+export function getBillingCycleEmail(params: BillingEmailParams): {
+  cycle: BillingCycle;
+  subject: string;
+  html: string;
+} {
+  const cycle = params.cycle || resolveBillingCycleFromDueDate(params.dueDate);
+  const name = params.userName || 'Assinante';
+  const plan = params.planName || 'Infinity CRM';
+  const formattedAmount = Number(params.amount || 0).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const formattedDue = params.dueDate
+    ? new Date(params.dueDate).toLocaleDateString('pt-BR')
+    : 'Em aberto';
+  const payLink = params.checkoutUrl || 'https://crm.infinityondemand.com.br/configuracoes?tab=company&section=subscription';
+  const logoUrl = 'https://infinityondemand.com.br/logo-infinity.png';
+
+  const cycleContent: Record<
+    BillingCycle,
+    {
+      badgeText: string;
+      badgeBg: string;
+      badgeColor: string;
+      badgeBorder: string;
+      accentColor: string;
+      subject: string;
+      headline: string;
+      intro: string;
+      urgencyNote: string;
+      ctaLabel: string;
+      ctaBg: string;
+      ctaText: string;
+      statusLabel: string;
+    }
+  > = {
+    '5_days_before': {
+      badgeText: 'LEMBRETE PREVENTIVO • VENCE EM 5 DIAS',
+      badgeBg: 'rgba(0, 170, 255, 0.12)',
+      badgeColor: '#38BDF8',
+      badgeBorder: 'rgba(56, 189, 248, 0.35)',
+      accentColor: '#00AAFF',
+      subject: `Lembrete: sua assinatura ${plan} vence em 5 dias (${formattedDue})`,
+      headline: 'Sua renovação está chegando 📅',
+      intro: `Faltam <strong>5 dias</strong> para o vencimento da sua assinatura do <strong>Infinity CRM</strong>. Para garantir que seus funis, leads, propostas, automações e atendimentos continuem rodando sem nenhuma interrupção, você já pode antecipar sua renovação com 1 clique.`,
+      urgencyNote:
+        'A liberação via PIX ou Cartão de Crédito é instantânea e mantém todo o seu workspace ativo automaticamente.',
+      ctaLabel: 'Renovar Assinatura Agora →',
+      ctaBg: 'linear-gradient(135deg, #00DF81 0%, #00AAFF 100%)',
+      ctaText: '#0B0F19',
+      statusLabel: 'Vence em 5 dias',
+    },
+    due_today: {
+      badgeText: 'VENCIMENTO HOJE • RENOVAÇÃO',
+      badgeBg: 'rgba(245, 158, 11, 0.14)',
+      badgeColor: '#FBBF24',
+      badgeBorder: 'rgba(245, 158, 11, 0.4)',
+      accentColor: '#F59E0B',
+      subject: `Vence hoje: renove sua assinatura Infinity CRM (${plan})`,
+      headline: 'Sua assinatura vence hoje ⏰',
+      intro: `Hoje (<strong>${formattedDue}</strong>) é a data de vencimento da mensalidade do seu workspace no <strong>Infinity CRM</strong>. Regularize agora em menos de 1 minuto para manter sua operação comercial e seus acessos funcionando normalmente.`,
+      urgencyNote:
+        'Evite bloqueios temporários na sua equipe e mantenha seus links de propostas, formulários e portais de clientes 100% no ar.',
+      ctaLabel: 'Sanar Pendência Hoje →',
+      ctaBg: 'linear-gradient(135deg, #00DF81 0%, #10B981 100%)',
+      ctaText: '#0B0F19',
+      statusLabel: 'Vence hoje',
+    },
+    '2_days_after': {
+      badgeText: 'AVISO DE PENDÊNCIA • 2 DIAS EM ATRASO',
+      badgeBg: 'rgba(249, 115, 22, 0.15)',
+      badgeColor: '#FB923C',
+      badgeBorder: 'rgba(249, 115, 22, 0.45)',
+      accentColor: '#F97316',
+      subject: `Pendência em aberto (2 dias): regularize seu Infinity CRM`,
+      headline: 'Identificamos uma pendência na sua assinatura ⚠️',
+      intro: `Notamos que a renovação do seu plano <strong>${plan}</strong> venceu há <strong>2 dias</strong> (${formattedDue}) e ainda não foi compensada. Sabemos que a rotina é corrida, por isso preparamos o link direto abaixo para você regularizar rapidamente.`,
+      urgencyNote:
+        'Para evitar a restrição automática de acesso ao painel, aos disparos e aos portais dos seus clientes, regularize sua fatura o quanto antes.',
+      ctaLabel: 'Sanar Pendência Agora →',
+      ctaBg: 'linear-gradient(135deg, #F97316 0%, #EF4444 100%)',
+      ctaText: '#FFFFFF',
+      statusLabel: '2 dias em atraso',
+    },
+    '7_days_after': {
+      badgeText: 'AVISO URGENTE • 7 DIAS EM ATRASO',
+      badgeBg: 'rgba(239, 68, 68, 0.16)',
+      badgeColor: '#F87171',
+      badgeBorder: 'rgba(239, 68, 68, 0.5)',
+      accentColor: '#EF4444',
+      subject: `Aviso urgente (7 dias em atraso): regularize sua assinatura Infinity CRM`,
+      headline: 'Último aviso antes da suspensão do acesso 🚨',
+      intro: `Sua assinatura do <strong>Infinity CRM (${plan})</strong> encontra-se com <strong>7 dias de atraso</strong> desde ${formattedDue}. Seu workspace está sujeito à suspensão total de acesso, automações e integrações caso a pendência não seja regularizada hoje.`,
+      urgencyNote:
+        'Seus dados e histórico de clientes continuam preservados com segurança. Ao concluir o pagamento no botão abaixo, o acesso é reativado imediatamente.',
+      ctaLabel: 'Regularizar e Reativar Agora →',
+      ctaBg: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+      ctaText: '#FFFFFF',
+      statusLabel: '7 dias em atraso',
+    },
+  };
+
+  const c = cycleContent[cycle];
+  const bodyText = params.customMessage?.trim()
+    ? `${c.intro}<br><br><span style="color:#E2E8F0;">${params.customMessage.trim()}</span>`
+    : c.intro;
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${c.subject}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0B0F19;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#FFFFFF;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0B0F19;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#111622;border:1px solid #1F2A3F;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,0.45);">
+          <!-- Header com Logo Oficial Infinity -->
+          <tr>
+            <td align="center" style="padding:32px 28px 22px;border-bottom:1px solid rgba(255,255,255,0.06);background:linear-gradient(180deg, rgba(0,223,129,0.06) 0%, rgba(17,22,34,0) 100%);">
+              <img src="${logoUrl}" alt="Infinity On Demand" width="160" style="display:block;max-width:160px;height:auto;margin:0 auto 10px;" />
+              <div style="font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:#8F9CAE;font-weight:700;">
+                INFINITY ON DEMAND • CRM
+              </div>
+            </td>
+          </tr>
+
+          <!-- Conteúdo -->
+          <tr>
+            <td style="padding:32px 28px;">
+              <div style="margin-bottom:18px;">
+                <span style="display:inline-block;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:0.6px;background:${c.badgeBg};color:${c.badgeColor};border:1px solid ${c.badgeBorder};">
+                  ${c.badgeText}
+                </span>
+              </div>
+
+              <h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;font-weight:800;color:#FFFFFF;">
+                ${c.headline}
+              </h1>
+
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#CBD5E1;">
+                Olá, <strong style="color:#FFFFFF;">${name}</strong>!
+              </p>
+
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#94A3B8;">
+                ${bodyText}
+              </p>
+
+              <!-- Resumo da Cobrança -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0D1320;border:1px solid #1E293B;border-left:4px solid ${c.accentColor};border-radius:12px;margin-bottom:24px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="font-size:13px;color:#94A3B8;padding-bottom:8px;">Plano contratado</td>
+                        <td align="right" style="font-size:13px;color:#FFFFFF;font-weight:700;padding-bottom:8px;">${plan}</td>
+                      </tr>
+                      <tr>
+                        <td style="font-size:13px;color:#94A3B8;padding-bottom:8px;">Data de vencimento</td>
+                        <td align="right" style="font-size:13px;color:#FFFFFF;font-weight:700;padding-bottom:8px;">${formattedDue}</td>
+                      </tr>
+                      <tr>
+                        <td style="font-size:13px;color:#94A3B8;padding-bottom:10px;">Situação</td>
+                        <td align="right" style="font-size:12px;color:${c.badgeColor};font-weight:800;padding-bottom:10px;">${c.statusLabel}</td>
+                      </tr>
+                      <tr>
+                        <td style="border-top:1px solid #1E293B;padding-top:12px;font-size:14px;color:#CBD5E1;font-weight:600;">Valor da mensalidade</td>
+                        <td align="right" style="border-top:1px solid #1E293B;padding-top:12px;font-size:22px;color:#00DF81;font-weight:800;">R$ ${formattedAmount}</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Botão CTA Principal -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="${payLink}" target="_blank" style="display:inline-block;background:${c.ctaBg};color:${c.ctaText};text-decoration:none;font-weight:800;font-size:15px;padding:15px 32px;border-radius:10px;box-shadow:0 6px 20px rgba(0,223,129,0.25);">
+                      ${c.ctaLabel}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#94A3B8;">
+                ${c.urgencyNote}
+              </p>
+
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
+                Caso já tenha efetuado o pagamento via PIX ou cartão, por favor desconsidere este aviso ou responda com o comprovante para nossa equipe atualizar na hora.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="background-color:#0D111A;padding:22px 28px;border-top:1px solid rgba(255,255,255,0.05);font-size:12px;color:#5F6E80;line-height:1.5;">
+              Equipe Infinity On Demand &bull; Suporte: contato@infinityondemand.com.br<br>
+              &copy; 2026 Infinity On Demand LTDA. Todos os direitos reservados.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { cycle, subject: c.subject, html };
+}

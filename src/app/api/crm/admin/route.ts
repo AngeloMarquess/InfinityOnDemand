@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getPasswordResetEmailHtml } from '@/lib/emails/templates';
+import { getPasswordResetEmailHtml, getBillingCycleEmail, BillingCycle } from '@/lib/emails/templates';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -539,9 +539,9 @@ export async function POST(request: Request) {
       }, { headers: corsHeaders });
     }
 
-    // 4b. Enviar Cobrança / Lembrete de Renovação por E-mail (Estilo Asaas)
+    // 4b. Enviar Cobrança / Lembrete de Renovação por E-mail (Templates Infinity 4 Ciclos)
     if (action === 'send_billing_email') {
-      const { email, full_name, plan_name, amount, due_date, checkout_url, custom_message } = body;
+      const { email, full_name, plan_name, amount, due_date, checkout_url, custom_message, cycle } = body;
       const { data: targetUser } = await supabase.auth.admin.getUserById(user_id);
       const targetEmail = email || targetUser?.user?.email;
       const targetName = full_name || targetUser?.user?.user_metadata?.full_name || 'Assinante';
@@ -552,9 +552,7 @@ export async function POST(request: Request) {
 
       const resendApiKey = process.env.RESEND_API_KEY;
       const resendFromEmail = process.env.RESEND_FROM_EMAIL || 'angelo.marques@infinityondemand.com.br';
-      const formattedAmount = Number(amount || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const formattedDue = due_date ? new Date(due_date).toLocaleDateString('pt-BR') : 'Em aberto';
-      const payLink = checkout_url || 'https://crm.infinityondemand.com.br/configuracoes';
+      const payLink = checkout_url || 'https://crm.infinityondemand.com.br/configuracoes?tab=company&section=subscription';
 
       if (!resendApiKey) {
         return NextResponse.json({
@@ -564,39 +562,15 @@ export async function POST(request: Request) {
         }, { headers: corsHeaders });
       }
 
-      const html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #1e293b;">
-          <div style="background: linear-gradient(135deg, #4f46e5, #0ea5e9); padding: 24px 28px;">
-            <h1 style="margin: 0; font-size: 20px; color: #ffffff;">Infinity CRM — Cobrança de Assinatura</h1>
-            <p style="margin: 6px 0 0; font-size: 13px; color: #e0f2fe;">Lembrete de mensalidade / renovação do seu workspace</p>
-          </div>
-          <div style="padding: 28px;">
-            <p style="font-size: 15px; margin-top: 0;">Olá, <strong>${targetName}</strong>!</p>
-            <p style="font-size: 14px; color: #cbd5e1; line-height: 1.6;">
-              ${custom_message || `Identificamos uma cobrança referente à assinatura do seu <strong>CRM Infinity On Demand</strong> (${plan_name || 'Plano CRM'}).`}
-            </p>
-            <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; margin: 20px 0;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #94a3b8;">
-                <span>Plano: <strong style="color: #f8fafc;">${plan_name || 'CRM SaaS'}</strong></span>
-              </div>
-              <div style="font-size: 13px; color: #94a3b8; margin-bottom: 8px;">
-                Vencimento: <strong style="color: #f8fafc;">${formattedDue}</strong>
-              </div>
-              <div style="font-size: 22px; font-weight: bold; color: #38bdf8; margin-top: 8px;">
-                Valor: R$ ${formattedAmount}
-              </div>
-            </div>
-            <div style="text-align: center; margin: 26px 0;">
-              <a href="${payLink}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; font-weight: bold; padding: 13px 26px; border-radius: 10px; font-size: 14px;">
-                Pagar / Renovar Assinatura Agora
-              </a>
-            </div>
-            <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">
-              Caso já tenha efetuado o pagamento via PIX ou cartão, por favor desconsidere este aviso ou responda com o comprovante.
-            </p>
-          </div>
-        </div>
-      `;
+      const rendered = getBillingCycleEmail({
+        userName: targetName,
+        planName: plan_name || 'Infinity CRM',
+        amount: Number(amount || 0),
+        dueDate: due_date,
+        checkoutUrl: payLink,
+        cycle: cycle as BillingCycle | undefined,
+        customMessage: custom_message,
+      });
 
       const resendRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -607,16 +581,29 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           from: `Infinity On Demand <${resendFromEmail}>`,
           to: [targetEmail],
-          subject: `Cobrança CRM Infinity (${plan_name || 'Assinatura'}) — R$ ${formattedAmount}`,
-          html,
+          subject: rendered.subject,
+          html: rendered.html,
         }),
       });
 
       if (resendRes.ok) {
+        await supabase.from('crm_subscription_history').insert([{
+          user_id,
+          event_type: 'billing_email_sent',
+          amount: Number(amount || 0),
+          metadata: {
+            cycle: rendered.cycle,
+            due_date: due_date ? String(due_date).slice(0, 10) : null,
+            email: targetEmail,
+            manual: true,
+          },
+        }]);
+
         return NextResponse.json({
           success: true,
           email_sent: true,
-          message: `Cobrança enviada por e-mail para ${targetEmail}!`,
+          cycle: rendered.cycle,
+          message: `Cobrança (${rendered.cycle}) enviada por e-mail para ${targetEmail}!`,
         }, { headers: corsHeaders });
       } else {
         const errData = await resendRes.json().catch(() => ({}));
