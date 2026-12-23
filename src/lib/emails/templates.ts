@@ -527,7 +527,9 @@ export function getBillingCycleEmail(params: BillingEmailParams): {
   const cycle = params.cycle || resolveBillingCycleFromDueDate(params.dueDate);
   const name = params.userName || 'Assinante';
   const plan = params.planName || 'Infinity CRM';
-  const formattedAmount = Number(params.amount || 0).toLocaleString('pt-BR', {
+  const rawAmount = Number(params.amount || 0);
+  const normalizedAmount = rawAmount > 500 ? rawAmount / 100 : rawAmount;
+  const formattedAmount = normalizedAmount.toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -535,7 +537,7 @@ export function getBillingCycleEmail(params: BillingEmailParams): {
     ? new Date(params.dueDate).toLocaleDateString('pt-BR')
     : 'Em aberto';
   const payLink = params.checkoutUrl || 'https://crm.infinityondemand.com.br/configuracoes?tab=company&section=subscription';
-  const logoUrl = 'https://infinityondemand.com.br/logo-infinity.png';
+  const logoUrl = 'https://infinityondemand.com.br/infinity-logo.png';
 
   const cycleContent: Record<
     BillingCycle,
@@ -641,9 +643,18 @@ export function getBillingCycleEmail(params: BillingEmailParams): {
           <!-- Header com Logo Oficial Infinity -->
           <tr>
             <td align="center" style="padding:32px 28px 22px;border-bottom:1px solid rgba(255,255,255,0.06);background:linear-gradient(180deg, rgba(0,223,129,0.06) 0%, rgba(17,22,34,0) 100%);">
-              <img src="${logoUrl}" alt="Infinity On Demand" width="160" style="display:block;max-width:160px;height:auto;margin:0 auto 10px;" />
-              <div style="font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:#8F9CAE;font-weight:700;">
-                INFINITY ON DEMAND • CRM
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 12px;">
+                <tr>
+                  <td align="center" style="width:64px;height:64px;background-color:#0d1826;border:1px solid #1e3547;border-radius:16px;padding:10px;">
+                    <img src="${logoUrl}" alt="Infinity On Demand" width="44" height="44" style="display:block;border:0;outline:none;object-fit:contain;" />
+                  </td>
+                </tr>
+              </table>
+              <div style="font-size:15px;letter-spacing:2.5px;text-transform:uppercase;color:#00DF81;font-weight:800;margin-bottom:2px;">
+                INFINITY
+              </div>
+              <div style="font-size:10px;letter-spacing:3.5px;text-transform:uppercase;color:#8F9CAE;font-weight:700;">
+                ONDEMAND &bull; CRM
               </div>
             </td>
           </tr>

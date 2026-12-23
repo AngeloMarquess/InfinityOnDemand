@@ -138,7 +138,9 @@ async function runBillingCycles(request: Request) {
     }
 
     const plan = (plans || []).find((p: any) => p.id === profile.plan_id);
-    const amount = Number(plan?.price_monthly || (planId === 'pro' ? 59.9 : planId === 'starter' ? 29.9 : 99.9));
+    const amount = plan?.price_monthly
+      ? Number(plan.price_monthly) / 100
+      : (planId === 'starter' ? 39.9 : planId === 'pro' ? 59.9 : planId === 'advanced' ? 99.9 : 0);
     const planName = plan?.name || (planId === 'pro' ? 'Intermediário' : planId === 'starter' ? 'Básico' : planId);
     const checkoutUrl = `https://checkout.pagar.me/c/infinity-crm-${planId}?client_id=${profile.id}&email=${encodeURIComponent(profile.email)}`;
 
